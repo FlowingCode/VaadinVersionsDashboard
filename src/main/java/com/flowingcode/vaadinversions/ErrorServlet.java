@@ -1,0 +1,20 @@
+package com.flowingcode.vaadinversions;
+
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+
+@WebServlet("/error/*")
+@SuppressWarnings("serial")
+public class ErrorServlet extends HttpServlet  {
+    @Override
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp)
+        throws ServletException, IOException {
+      int sc = resp.getStatus();
+      String reason = org.springframework.http.HttpStatus.valueOf(sc).getReasonPhrase();
+      resp.getOutputStream().println(reason);
+    }
+}
