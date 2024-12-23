@@ -29,7 +29,7 @@ public class VaadinVersionsServlet extends HttpServlet {
 
     service.update();
 
-    response.setHeader("Cache-Control", "max-age=86400");
+    response.setHeader("Cache-Control", "max-age=7200");
     request.getRequestDispatcher("/WEB-INF/index.jsp").forward(request, response);
   }
 
