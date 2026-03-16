@@ -47,6 +47,8 @@
                 border: 1px solid; 
                 padding: 0 1ex;
             }
+
+            #listing td:empty { background: #ccc }
             
             <c:if test='${params.count("supported","default","shouldwork")==1}'>
                 .toggle-hide, .toggle-hide a {
