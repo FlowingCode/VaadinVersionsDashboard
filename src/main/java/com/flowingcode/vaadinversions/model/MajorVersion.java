@@ -36,7 +36,7 @@ public class MajorVersion implements Comparable<MajorVersion> {
 
     minors = vv.stream().sorted(Comparator.reverseOrder()).toList();
 
-    // Minor versions are supported for 3 more months after the next minor is released.
+    // Minor versions are supported for 1 more month after the next minor is released.
 
     LocalDate today = LocalDate.now();
 
@@ -46,7 +46,7 @@ public class MajorVersion implements Comparable<MajorVersion> {
       var next = minors.get(i - 1);
       var prev = minors.get(i);
 
-      LocalDate endOfSupport = next.getFirstReleaseDate().plusMonths(3);
+      LocalDate endOfSupport = next.getFirstReleaseDate().plusMonths(1);
       prev.setEndOfSupport(endOfSupport);
       prev.setSupported(today.compareTo(endOfSupport) < 0);
     }
