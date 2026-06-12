@@ -95,7 +95,7 @@
         <div class='sep'><hr></div>
         <div id="footer">
             <span id="copyright">
-                Copyright (C) 2024 <a href="https://www.flowingcode.com">Flowing Code S.A.</a>
+                Copyright (C) 2024-2026 <a href="https://www.flowingcode.com">Flowing Code S.A.</a>
             </span>
             <span>
             Last Updated: ${lastUpdated} 
