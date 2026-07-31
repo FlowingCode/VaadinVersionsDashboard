@@ -73,7 +73,7 @@
         <div>
         This is a NON OFFICIAL reference of which versions of
         <c:choose>
-            <c:when test='${params.has("node") and not params.has("npm") and not params.has("pnpm") and not params.has("bun")}'>
+            <c:when test='${params.has("node") and params.none("npm","pnpm","bun")}'>
                 <b>Node</b>,
             </c:when>
             <c:otherwise>
@@ -82,7 +82,7 @@
         </c:choose>
 
         <c:choose>
-            <c:when test='${not params.has("node") and params.has("npm") and not params.has("pnpm") and not params.has("bun")}'>
+            <c:when test='${params.has("npm") and params.none("node","pnpm","bun")}'>
                 <b>NPM</b>,
             </c:when>
             <c:otherwise>
@@ -91,7 +91,7 @@
         </c:choose>
 
         <c:choose>
-            <c:when test='${not params.has("node") and not params.has("npm") and params.has("pnpm") and not params.has("bun")}'>
+            <c:when test='${params.has("pnpm") and params.none("node","npm","bun")}'>
                 <b>PNPM</b>
             </c:when>
             <c:otherwise>
@@ -100,7 +100,7 @@
         </c:choose> and
 
         <c:choose>
-            <c:when test='${not params.has("node") and not params.has("npm") and not params.has("pnpm") and params.has("bun")}'>
+            <c:when test='${params.has("bun") and params.none("node","npm","pnpm")}'>
                 <b>Bun</b>
             </c:when>
             <c:otherwise>
@@ -117,7 +117,7 @@
         
         <div>
         <c:choose>
-            <c:when test='${params.has("bun") and params.has("supported") and not params.has("node") and not params.has("npm") and not params.has("pnpm")}'>
+            <c:when test='${params.has("bun") and params.has("supported") and params.none("node","npm","pnpm")}'>
                 <span class="toggle-disabled">[hide]</span>
             </c:when>
             <c:when test='${params.has("supported")}'>
@@ -135,7 +135,7 @@
             <c:when test='${params.has("default")}'>
                 <span class="toggle-hide">[<a href='tools${params.del("default")}'>hide</a>]</span>
             </c:when>
-            <c:when test='${params.has("bun") and not params.has("node") and not params.has("npm") and not params.has("pnpm")}'>
+            <c:when test='${params.has("bun") and params.none("node","npm","pnpm")}'>
                 <span class="toggle-disabled">[show]</span>
             </c:when>
             <c:otherwise>
@@ -150,7 +150,7 @@
             <c:when test='${params.has("shouldwork")}'>
                 <span class="toggle-hide">[<a href='tools${params.del("shouldwork")}'>hide</a>]</span>
             </c:when>
-            <c:when test='${params.has("bun") and not params.has("node") and not params.has("npm") and not params.has("pnpm")}'>
+            <c:when test='${params.has("bun") and params.none("node","npm","pnpm")}'>
                 <span class="toggle-disabled">[show]</span>
             </c:when>
             <c:otherwise>

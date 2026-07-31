@@ -196,6 +196,10 @@ public class SupportedToolsServlet extends HttpServlet {
       return Stream.of(names).filter(this::has).count();
     }
 
+    public boolean none(String... names) {
+      return Stream.of(names).noneMatch(this::has);
+    }
+
 
     private int getMask() {
       if (has(PARAM_ALL)) {
