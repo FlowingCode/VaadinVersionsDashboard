@@ -23,7 +23,7 @@ public class SupportedVersions {
 
   @Override
   public String toString() {
-    String s = defaultVersion + "/" + supportedVersion;
+    String s = defaultVersion != null ? defaultVersion + "/" + supportedVersion : supportedVersion;
     if (shouldWorkVersion != null) {
       s += " (should work: " + shouldWorkVersion + ")";
     }

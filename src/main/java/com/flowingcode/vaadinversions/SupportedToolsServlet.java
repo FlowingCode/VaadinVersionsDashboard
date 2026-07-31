@@ -1,6 +1,7 @@
 package com.flowingcode.vaadinversions;
 
 import com.flowingcode.vaadinversions.model.SupportedTools;
+import com.flowingcode.vaadinversions.model.SupportedVersions;
 import com.flowingcode.vaadinversions.model.VersionNumber;
 import com.flowingcode.vaadinversions.service.SupportedToolsService;
 import jakarta.servlet.ServletException;
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collector;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -35,23 +37,28 @@ public class SupportedToolsServlet extends HttpServlet {
   private static final String PARAM_PNPM = "pnpm";
   private static final String PARAM_NPM = "npm";
   private static final String PARAM_NODE = "node";
+  private static final String PARAM_BUN = "bun";
   private static final String PARAM_SUPPORTED = "supported";
   private static final String PARAM_DEFAULT = "default";
   private static final String PARAM_SHOULD_WORK = "shouldwork";
 
   private static final long serialVersionUID = 1L;
 
-  private static final int MASK_SUPPORTED = 0111;
-  private static final int MASK_DEFAULT = 0222;
-  private static final int MASK_SHOULD_WORK = 0444;
+  // Each tool occupies a 3-bit group (one octal digit): bit 0/1/2 within the group is
+  // supported/default/should-work respectively. MASK_SUPPORTED/DEFAULT/SHOULD_WORK select that
+  // bit across every tool group; MASK_NODE/NPM/PNPM/BUN select every bit within one tool's group.
+  private static final int MASK_SUPPORTED = 01111;
+  private static final int MASK_DEFAULT = 02222;
+  private static final int MASK_SHOULD_WORK = 04444;
 
   private static final int MASK_NODE = 0007;
   private static final int MASK_NPM = 0070;
   private static final int MASK_PNPM = 0700;
+  private static final int MASK_BUN = 07000;
 
 
   private static final int DEFAULT_MASK = MASK_SUPPORTED;
-  private static final int MASK_ALL = 0777;
+  private static final int MASK_ALL = 07777;
 
   @Override
   public void init() throws ServletException {
@@ -125,6 +132,7 @@ public class SupportedToolsServlet extends HttpServlet {
       addIf(mask, MASK_NPM, PARAM_NPM);
       addIf(mask, MASK_PNPM, PARAM_PNPM);
       addIf(mask, MASK_NODE, PARAM_NODE);
+      addIf(mask, MASK_BUN, PARAM_BUN);
 
       addIf(mask, MASK_SUPPORTED, PARAM_SUPPORTED);
       addIf(mask, MASK_DEFAULT, PARAM_DEFAULT);
@@ -136,6 +144,7 @@ public class SupportedToolsServlet extends HttpServlet {
       parameters.remove(PARAM_NODE);
       parameters.remove(PARAM_NPM);
       parameters.remove(PARAM_PNPM);
+      parameters.remove(PARAM_BUN);
       parameters.remove(PARAM_SUPPORTED);
       parameters.remove(PARAM_DEFAULT);
       parameters.remove(PARAM_SHOULD_WORK);
@@ -156,7 +165,7 @@ public class SupportedToolsServlet extends HttpServlet {
       }
 
       normalize();
-      removeAllIfPresent(PARAM_NODE, PARAM_NPM, PARAM_PNPM);
+      removeAllIfPresent(PARAM_NODE, PARAM_NPM, PARAM_PNPM, PARAM_BUN);
       removeAllIfPresent(PARAM_SUPPORTED, PARAM_DEFAULT, PARAM_SHOULD_WORK);
 
       return;
@@ -202,6 +211,7 @@ public class SupportedToolsServlet extends HttpServlet {
       mask2 |= has(PARAM_NODE) ? MASK_NODE : 0;
       mask2 |= has(PARAM_NPM) ? MASK_NPM : 0;
       mask2 |= has(PARAM_PNPM) ? MASK_PNPM : 0;
+      mask2 |= has(PARAM_BUN) ? MASK_BUN : 0;
 
       if (mask1 == 0 && mask2 == 0) {
         return DEFAULT_MASK;
@@ -236,12 +246,12 @@ public class SupportedToolsServlet extends HttpServlet {
 
     Collector<Cell, ?, List<Cell>> toList = Collectors.toCollection(ArrayList::new);
 
-    List<Cell> headers1 = filter(List.of("Node", "NPM", "PNPM").stream()
+    List<Cell> headers1 = filter(List.of("Node", "NPM", "PNPM", "Bun").stream()
         .flatMap(x->Stream.of(x,x,x))
         .map(Cell::new).collect(toList), mask);
 
     List<Cell> headers2 = filter(Stream.of(List.of("Supported", "Default", "Should Work"))
-        .flatMap(x->Stream.of(x,x,x))
+        .flatMap(x->Stream.of(x,x,x,x))
         .flatMap(List::stream)
         .map(Cell::new).collect(toList), mask);
 
@@ -255,7 +265,10 @@ public class SupportedToolsServlet extends HttpServlet {
           e.getValue().getNpm().getShouldWorkVersion(),
           e.getValue().getPnpm().getSupportedVersion(),
           e.getValue().getPnpm().getDefaultVersion(),
-          e.getValue().getPnpm().getShouldWorkVersion()
+          e.getValue().getPnpm().getShouldWorkVersion(),
+          get(e.getValue().getBun(), SupportedVersions::getSupportedVersion),
+          get(e.getValue().getBun(), SupportedVersions::getDefaultVersion),
+          get(e.getValue().getBun(), SupportedVersions::getShouldWorkVersion)
       ), mask);
 
       if (columns.equals(prev)) {
@@ -294,6 +307,11 @@ public class SupportedToolsServlet extends HttpServlet {
     }
 
     return new Rows(merge(headers1), headers2, rows);
+  }
+
+  /** Bun support is absent from older Vaadin releases, so {@code SupportedTools.getBun()} may be null. */
+  private static String get(SupportedVersions versions, Function<SupportedVersions, String> getter) {
+    return versions == null ? null : getter.apply(versions);
   }
 
   private <T> List<T> filter(List<T> columns, int mask) {

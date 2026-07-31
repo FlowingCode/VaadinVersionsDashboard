@@ -1,9 +1,15 @@
 package com.flowingcode.vaadinversions.service;
 
-import static org.springframework.asm.ClassReader.SKIP_CODE;
 import static org.springframework.asm.ClassReader.SKIP_DEBUG;
 import static org.springframework.asm.ClassReader.SKIP_FRAMES;
 import static org.springframework.asm.Opcodes.ASM9;
+import static org.springframework.asm.Opcodes.BIPUSH;
+import static org.springframework.asm.Opcodes.ICONST_0;
+import static org.springframework.asm.Opcodes.ICONST_5;
+import static org.springframework.asm.Opcodes.INVOKESPECIAL;
+import static org.springframework.asm.Opcodes.NEW;
+import static org.springframework.asm.Opcodes.PUTSTATIC;
+import static org.springframework.asm.Opcodes.SIPUSH;
 import com.flowingcode.vaadinversions.model.PatchVersion;
 import com.flowingcode.vaadinversions.model.SupportedTools;
 import com.flowingcode.vaadinversions.model.SupportedVersions;
@@ -17,10 +23,12 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import org.apache.commons.io.FileUtils;
@@ -32,6 +40,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.asm.ClassReader;
 import org.springframework.asm.ClassVisitor;
 import org.springframework.asm.FieldVisitor;
+import org.springframework.asm.MethodVisitor;
 
 public class SupportedToolsService {
 
@@ -117,6 +126,10 @@ public class SupportedToolsService {
   private static final String NODE = "NODE";
   private static final String NPM = "NPM";
   private static final String PNPM = "PNPM";
+  private static final String BUN = "BUN";
+
+  /** Internal name of {@code com.vaadin.flow.internal.FrontendVersion}. */
+  private static final String FRONTEND_VERSION = "com/vaadin/flow/internal/FrontendVersion";
 
   public synchronized static Map<VersionNumber, SupportedTools> getSupportedTools()
       throws IOException {
@@ -170,6 +183,81 @@ public class SupportedToolsService {
       }
 
       @Override
+      public MethodVisitor visitMethod(int access, String name, String descriptor,
+          String signature, String[] exceptions) {
+        MethodVisitor mv = super.visitMethod(access, name, descriptor, signature, exceptions);
+        return "<clinit>".equals(name) ? new FrontendVersionTracer(mv) : mv;
+      }
+
+      /**
+       * Recovers static fields assigned from {@code new FrontendVersion(...)} inside
+       * {@code <clinit>}, such as {@code SUPPORTED_BUN_VERSION}. Unlike the primitive/String
+       * constants captured by {@link #visitField}, these have no {@code ConstantValue} attribute,
+       * so the only way to recover them is to trace the bytecode that constructs them.
+       */
+      private class FrontendVersionTracer extends MethodVisitor {
+
+        private final List<Object> pendingArgs = new ArrayList<>();
+        private String lastConstructedVersion;
+
+        FrontendVersionTracer(MethodVisitor mv) {
+          super(ASM9, mv);
+        }
+
+        @Override
+        public void visitTypeInsn(int opcode, String type) {
+          if (opcode == NEW && FRONTEND_VERSION.equals(type)) {
+            pendingArgs.clear();
+          }
+          super.visitTypeInsn(opcode, type);
+        }
+
+        @Override
+        public void visitInsn(int opcode) {
+          if (opcode >= ICONST_0 && opcode <= ICONST_5) {
+            pendingArgs.add(opcode - ICONST_0);
+          }
+          super.visitInsn(opcode);
+        }
+
+        @Override
+        public void visitIntInsn(int opcode, int operand) {
+          if (opcode == BIPUSH || opcode == SIPUSH) {
+            pendingArgs.add(operand);
+          }
+          super.visitIntInsn(opcode, operand);
+        }
+
+        @Override
+        public void visitLdcInsn(Object value) {
+          if (value instanceof Integer || value instanceof String) {
+            pendingArgs.add(value);
+          }
+          super.visitLdcInsn(value);
+        }
+
+        @Override
+        public void visitMethodInsn(int opcode, String owner, String name, String descriptor,
+            boolean isInterface) {
+          if (opcode == INVOKESPECIAL && FRONTEND_VERSION.equals(owner) && "<init>".equals(name)) {
+            lastConstructedVersion =
+                pendingArgs.stream().map(String::valueOf).collect(Collectors.joining("."));
+            pendingArgs.clear();
+          }
+          super.visitMethodInsn(opcode, owner, name, descriptor, isInterface);
+        }
+
+        @Override
+        public void visitFieldInsn(int opcode, String owner, String name, String descriptor) {
+          if (opcode == PUTSTATIC && lastConstructedVersion != null) {
+            fields.put(name, lastConstructedVersion);
+            lastConstructedVersion = null;
+          }
+          super.visitFieldInsn(opcode, owner, name, descriptor);
+        }
+      }
+
+      @Override
       public void visitEnd() {
         supportedTools[0] = getSupportedTools();
       }
@@ -179,7 +267,20 @@ public class SupportedToolsService {
             .node(getSupportedVersions(NODE))
             .pnpm(getSupportedVersions(PNPM))
             .npm(getSupportedVersions(NPM))
+            .bun(getBunVersion())
             .build();
+      }
+
+      /**
+       * Bun's supported version is exposed as a single {@code SUPPORTED_BUN_VERSION} field of
+       * type {@code FrontendVersion}, not as separate major/minor int constants like node/npm/pnpm,
+       * and there is no default/should-work version for it.
+       */
+      private SupportedVersions getBunVersion() {
+        String supported = (String) fields.get(SUPPORTED + BUN + VERSION);
+        return supported != null
+            ? SupportedVersions.builder().supportedVersion(supported).build()
+            : null;
       }
 
       private SupportedVersions getSupportedVersions(String tool) {
@@ -205,7 +306,10 @@ public class SupportedToolsService {
       }
     };
 
-    new ClassReader(data).accept(cv, SKIP_CODE | SKIP_DEBUG | SKIP_FRAMES);
+    // SKIP_CODE is intentionally omitted: the <clinit> bytecode must be read to recover
+    // SUPPORTED_BUN_VERSION, which is built at runtime (new FrontendVersion(...)) rather than
+    // stored as a compile-time constant field.
+    new ClassReader(data).accept(cv, SKIP_DEBUG | SKIP_FRAMES);
     return supportedTools[0];
   }
 

@@ -49,7 +49,13 @@
             }
 
             #listing td:empty { background: #ccc }
-            
+
+            .toggle-disabled, .toggle-disabled a {
+                color: gray;
+                text-decoration: none;
+                pointer-events: none
+            }
+
             <c:if test='${params.count("supported","default","shouldwork")==1}'>
                 .toggle-hide, .toggle-hide a {
                     color: gray;
@@ -67,41 +73,53 @@
         <div>
         This is a NON OFFICIAL reference of which versions of
         <c:choose>
-            <c:when test='${params.has("node") and not params.has("npm") and not params.has("pnpm")}'>
+            <c:when test='${params.has("node") and not params.has("npm") and not params.has("pnpm") and not params.has("bun")}'>
                 <b>Node</b>,
             </c:when>
             <c:otherwise>
-                <a href='tools${params.add("node").del("npm").del("pnpm")}'>Node</a>,
+                <a href='tools${params.add("node").del("npm").del("pnpm").del("bun")}'>Node</a>,
             </c:otherwise>
         </c:choose>
-        
+
         <c:choose>
-            <c:when test='${params.has("node") and params.has("npm") and not params.has("pnpm")}'>
-                <b>NPM</b>
+            <c:when test='${not params.has("node") and params.has("npm") and not params.has("pnpm") and not params.has("bun")}'>
+                <b>NPM</b>,
             </c:when>
             <c:otherwise>
-                <a href='tools${params.del("node").add("npm").del("pnpm")}'>NPM</a>
+                <a href='tools${params.del("node").add("npm").del("pnpm").del("bun")}'>NPM</a>,
             </c:otherwise>
-        </c:choose> and
-        
+        </c:choose>
+
         <c:choose>
-            <c:when test='${not params.has("node") and not params.has("npm") and params.has("pnpm")}'>
+            <c:when test='${not params.has("node") and not params.has("npm") and params.has("pnpm") and not params.has("bun")}'>
                 <b>PNPM</b>
             </c:when>
             <c:otherwise>
-                <a href='tools${params.del("node").del("npm").add("pnpm")}'>PNPM</a>
+                <a href='tools${params.del("node").del("npm").add("pnpm").del("bun")}'>PNPM</a>
+            </c:otherwise>
+        </c:choose> and
+
+        <c:choose>
+            <c:when test='${not params.has("node") and not params.has("npm") and not params.has("pnpm") and params.has("bun")}'>
+                <b>Bun</b>
+            </c:when>
+            <c:otherwise>
+                <a href='tools${params.del("node").del("npm").del("pnpm").add("bun")}'>Bun</a>
             </c:otherwise>
         </c:choose>
-        
-        <c:if test='${params.count("node", "npm", "pnpm") != 3}'>
-            <span>[<a href='tools${params.del("node").del("npm").del("pnpm")}'>show all</a>]</span>
+
+        <c:if test='${params.count("node", "npm", "pnpm", "bun") != 4}'>
+            <span>[<a href='tools${params.del("node").del("npm").del("pnpm").del("bun")}'>show all</a>]</span>
         </c:if>
-        
+
         are compatible with each version of Vaadin Flow.
         <p></p>
         
         <div>
         <c:choose>
+            <c:when test='${params.has("bun") and params.has("supported") and not params.has("node") and not params.has("npm") and not params.has("pnpm")}'>
+                <span class="toggle-disabled">[hide]</span>
+            </c:when>
             <c:when test='${params.has("supported")}'>
                 <span class="toggle-hide">[<a href='tools${params.del("supported")}'>hide</a>]</span>
             </c:when>
@@ -117,17 +135,23 @@
             <c:when test='${params.has("default")}'>
                 <span class="toggle-hide">[<a href='tools${params.del("default")}'>hide</a>]</span>
             </c:when>
+            <c:when test='${params.has("bun") and not params.has("node") and not params.has("npm") and not params.has("pnpm")}'>
+                <span class="toggle-disabled">[show]</span>
+            </c:when>
             <c:otherwise>
                 <span class="toggle-show">[<a href='tools${params.add("default")}'>show</a>]</span>
             </c:otherwise>
         </c:choose>
         Default version that is installed if tool is not installed or the installed version is older than &lt;<i>supported</i>&gt;.
         </div>
-        
+
         <div>
         <c:choose>
             <c:when test='${params.has("shouldwork")}'>
                 <span class="toggle-hide">[<a href='tools${params.del("shouldwork")}'>hide</a>]</span>
+            </c:when>
+            <c:when test='${params.has("bun") and not params.has("node") and not params.has("npm") and not params.has("pnpm")}'>
+                <span class="toggle-disabled">[show]</span>
             </c:when>
             <c:otherwise>
                 <span class="toggle-show">[<a href='tools${params.add("shouldwork")}'>show</a>]</span>

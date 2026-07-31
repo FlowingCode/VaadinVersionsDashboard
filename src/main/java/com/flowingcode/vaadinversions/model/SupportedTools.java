@@ -16,10 +16,12 @@ public class SupportedTools {
   private static final String NPM = "npm";
   private static final String NODE = "node";
   private static final String PNPM = "pnpm";
+  private static final String BUN = "bun";
 
   private final SupportedVersions npm;
   private final SupportedVersions node;
   private final SupportedVersions pnpm;
+  private final SupportedVersions bun;
 
   @Override
   public String toString() {
@@ -32,6 +34,9 @@ public class SupportedTools {
     }
     if (pnpm != null) {
       sb.append(" PNPM=").append(pnpm);
+    }
+    if (bun != null) {
+      sb.append(" BUN=").append(bun);
     }
     return sb.toString().trim();
   }
@@ -47,6 +52,9 @@ public class SupportedTools {
     if (node != null) {
       obj.put(NODE, node.toJson());
     }
+    if (bun != null) {
+      obj.put(BUN, bun.toJson());
+    }
     return obj;
   }
 
@@ -60,6 +68,9 @@ public class SupportedTools {
     }
     if (obj.has(NODE)) {
       b.node(SupportedVersions.fromJson(obj.getJSONObject(NODE)));
+    }
+    if (obj.has(BUN)) {
+      b.bun(SupportedVersions.fromJson(obj.getJSONObject(BUN)));
     }
     return b.build();
   }
