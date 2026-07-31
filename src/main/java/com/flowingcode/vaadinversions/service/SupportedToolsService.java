@@ -37,13 +37,21 @@ public class SupportedToolsService {
 
   private static final Logger logger = LoggerFactory.getLogger(SupportedToolsService.class);
 
+  private static final String REPOSITORY = "https://repo1.maven.org/maven2/com/vaadin/";
+
   private static final String ARTIFACT = "flow-server";
-  private static final String URL = "https://repo1.maven.org/maven2/com/vaadin/" + ARTIFACT + "/";
+  private static final String BUILD_TOOLS_ARTIFACT = "flow-build-tools";
+  private static final String URL = REPOSITORY + ARTIFACT + "/";
 
   private static final String FRONTEND_TOOLS = "com/vaadin/flow/server/frontend/FrontendTools.class";
 
-  private static InputStream open(String version, String suffix) throws IOException {
-    URL url = new URL(URL + version + "/" + ARTIFACT + "-" + version + suffix);
+  /** First version in which {@link #FRONTEND_TOOLS} is part of {@link #BUILD_TOOLS_ARTIFACT}. */
+  private static final VersionNumber BUILD_TOOLS_SINCE = new VersionNumber("25.1.0");
+
+  private static InputStream open(String artifact, String version, String suffix)
+      throws IOException {
+    URL url =
+        new URL(REPOSITORY + artifact + "/" + version + "/" + artifact + "-" + version + suffix);
     logger.info("open " + url);
     String userAgent = String.format("java/%s (%s; %s; %s)",
         System.getProperty("java.vm.specification.version"), System.getProperty("java.vm.name"),
@@ -55,14 +63,26 @@ public class SupportedToolsService {
     return conn.getInputStream();
   }
 
-  private byte[] fetch(String version) throws IOException {
+  /**
+   * Returns the artifact that contains {@link #FRONTEND_TOOLS}. Up to 25.0 the class is part of
+   * {@link #ARTIFACT}, and since {@link #BUILD_TOOLS_SINCE} the frontend build tooling was moved to
+   * {@link #BUILD_TOOLS_ARTIFACT}.
+   */
+  private static String getArtifact(VersionNumber version) {
+    return version.compareTo(BUILD_TOOLS_SINCE) < 0 ? ARTIFACT : BUILD_TOOLS_ARTIFACT;
+  }
+
+  private byte[] fetch(VersionNumber v) throws IOException {
+    String artifact = getArtifact(v);
+    String version = v.toString();
+
     byte[] data;
-    try (InputStream in = open(version, ".jar")) {
+    try (InputStream in = open(artifact, version, ".jar")) {
       data = IOUtils.toByteArray(in);
     }
 
     String digest;
-    try (InputStream in = open(version, ".jar.sha1")) {
+    try (InputStream in = open(artifact, version, ".jar.sha1")) {
       digest = IOUtils.toString(in, "UTF-8");
     }
 
@@ -119,7 +139,7 @@ public class SupportedToolsService {
       var v = r.getVersion();
       if (v.getMajor() >= 4 && !supportedToolsMap.containsKey(v)) {
         modified = true;
-        supportedToolsMap.put(v, new SupportedToolsService().getSupportedTools(v.toString()));
+        supportedToolsMap.put(v, new SupportedToolsService().getSupportedTools(v));
       }
     }
 
@@ -135,7 +155,7 @@ public class SupportedToolsService {
     return supportedToolsMap;
   }
 
-  private SupportedTools getSupportedTools(String version) throws IOException {
+  private SupportedTools getSupportedTools(VersionNumber version) throws IOException {
     byte[] data = fetch(version);
     SupportedTools[] supportedTools = new SupportedTools[1];
     ClassVisitor cv = new ClassVisitor(ASM9) {
