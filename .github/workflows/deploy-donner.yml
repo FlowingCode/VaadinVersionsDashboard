@@ -1,0 +1,59 @@
+name: Build and Deploy (donner)
+
+# Builds the image on the donner demos runner and restarts the dashboard, which
+# serves vaadin-versions-dashboard.flowingcode.com through donner's Cloudflare
+# Tunnel. The compose file and the nginx route live in FlowingCode/docker-images,
+# branch donner, folder vaadin-versions-dashboard/.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+
+concurrency:
+  group: deploy-vaadin-versions-dashboard-donner
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: [self-hosted, donner, demos]
+    env:
+      IMAGE: vaadin-versions-dashboard:latest
+      DEPLOY_DIR: /opt/services/vaadin-versions-dashboard
+      CONTAINER: vaadin-versions-dashboard
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build the Docker image
+        run: docker build -t "$IMAGE" .
+
+      - name: Deploy the application
+        run: |
+          cd "$DEPLOY_DIR"
+          docker compose up -d --force-recreate vaadin-versions-dashboard
+
+      - name: Wait for the application to start
+        run: |
+          cd "$DEPLOY_DIR"
+          for _ in $(seq 1 36); do
+            STATE=$(docker inspect -f '{{.State.Status}}' "$CONTAINER" 2>/dev/null || echo missing)
+            LOGS=$(docker compose logs --tail=200 vaadin-versions-dashboard 2>&1)
+            if [ "$STATE" != running ]; then
+              echo "Container is $STATE:"; echo "$LOGS" | tail -80; exit 1
+            fi
+            if echo "$LOGS" | grep -q "Application run failed"; then
+              echo "$LOGS" | tail -80; exit 1
+            fi
+            if echo "$LOGS" | grep -q "Started "; then
+              exit 0
+            fi
+            sleep 5
+          done
+          docker compose logs --tail=80 vaadin-versions-dashboard
+          exit 1
+
+      - name: Remove images replaced by this build
+        if: always()
+        run: docker image prune -f
