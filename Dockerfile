@@ -5,7 +5,7 @@ WORKDIR /src
 COPY pom.xml .
 RUN mvn -B -ntp -q dependency:go-offline
 COPY src ./src
-RUN mvn -B -ntp -q -DskipTests package && cp target/vaadin-versions-*.jar /app.jar
+RUN mvn -B -ntp -q -DskipTests package && cp target/vaadin-versions.jar /app.jar
 
 FROM eclipse-temurin:17-jre
 EXPOSE 8080
